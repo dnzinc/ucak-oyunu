@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Uçak Oyunu - Mobil</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body {
+            margin: 0; padding: 0; background: #111;
+            font-family: sans-serif; display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden; color: white;
+        }
+        #game-container {
+            position: relative; width: 100vw; height: 100vh;
+            max-width: 800px; max-height: 500px;
+            background: linear-gradient(to bottom, #1a0c2e, #090414);
+            overflow: hidden; display: flex; justify-content: center; align-items: center;
+        }
+        .screen {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(15, 8, 32, 0.95); z-index: 10;
+        }
+        h1 { font-size: 32px; color: #00ffcc; text-shadow: 0 0 10px rgba(0,255,204,0.5); margin-bottom: 20px; }
+        .btn {
+            background: linear-gradient(45deg, #6a11cb, #2575fc); color: white; border: none;
+            padding: 10px 30px; font-size: 16px; font-weight: bold; border-radius: 25px;
+            cursor: pointer; margin: 8px; width: 220px; text-align: center;
+        }
+        .btn-back { background: #444; margin-top: 15px; }
+        .setting-row, .shop-item {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 85%; max-width: 400px; margin: 8px 0;
+            background: rgba(255,255,255,0.05); padding: 8px 15px; border-radius: 10px;
+        }
+        select, input[type="range"] { background: #222; color: white; border: 1px solid #555; padding: 5px; border-radius: 5px; }
+        #hud {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 10px 15px;
+            display: flex; justify-content: space-between; align-items: center; z-index: 5; font-size: 16px;
+        }
+        #hearts { color: #ff3366; font-size: 20px; }
+        #score-display { background: rgba(0,0,0,0.4); padding: 3px 10px; border-radius: 15px; }
+        #coins-display { color: #ffcc00; }
+        #game-canvas { display: block; background: transparent; width: 100%; height: 100%; }
+        
+        /* MOBİL DOKUNMATİK BUTONLAR */
+        #controls {
+            position: absolute; bottom: 15px; left: 0; width: 100%;
+            display: flex; justify-content: space-between; padding: 0 20px; z-index: 8; pointer-events: none;
+        }
+        .d-btn {
+            width: 65px; height: 65px; background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255,255,255,0.4); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 28px; color: white; font-weight: bold; pointer-events: auto;
+        }
+        .d-btn:active { background: rgba(255, 255, 255, 0.4); }
+        #action-group { display: flex; align-items: center; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud" style="display: none;">
+        <div id="hearts">❤️❤️❤️</div>
+        <div id="score-display">Skor: <span id="score-val">0</span></div>
+        <div id="coins-display">🪙 <span id="coins-val">0</span></div>
+    </div>
+
+    <!-- ANA MENÜ -->
+    <div id="main-menu" class="screen">
+        <h1>SİBER GÖKYÜZÜ</h1>
+        <button class="btn" onclick="startGame()">OYUNA BAŞLA</button>
+        <button class="btn" onclick="showScreen('settings-menu')">AYARLAR</button>
+        <button class="btn" onclick="showScreen('shop-menu')">DÜKKAN (🪙<span class="menu-coins">0</span>)</button>
+    </div>
+
+    <!-- AYARLAR -->
+    <div id="settings-menu" class="screen" style="display: none;">
+        <h1>AYARLAR</h1>
+        <div class="setting-row">
+            <span>Ses Düzeyi:</span>
+            <input type="range" id="volume-control" min="0" max="100" value="70" onchange="updateVolume()">
+        </div>
+        <div class="setting-row">
+            <span>Zorluk:</span>
+            <select id="difficulty-select" onchange="changeDifficulty()">
+                <option value="easy">Kolay</option>
+                <option value="medium" selected>Orta</option>
+                <option value="hard">Zor</option>
+            </select>
+        </div>
+        <button class="btn btn-back" onclick="showScreen('main-menu')">Geri</button>
+    </div>
+
+    <!-- DÜKKAN -->
+    <div id="shop-menu" class="screen" style="display: none;">
+        <h1>DÜKKAN</h1>
+        <div style="margin-bottom: 10px; color: #ffcc00;">Bakiyeniz: 🪙<span class="menu-coins">0</span></div>
+        <div class="shop-item"><span>Kırmızı Skin</span><button class="btn" style="width:auto; padding:5px 10px; margin:0;" id="buy-skin" onclick="buyItem('skin', 50)">🪙 50</button></div>
+        <div class="shop-item"><span>Füze (3 Adet)</span><button class="btn" style="width:auto; padding:5px 10px; margin:0;" id="buy-missile" onclick="buyItem('missile', 30)">🪙 30</button></div>
+        <div class="shop-item"><span>+1 Kalp (Maks 5)</span><button class="btn" style="width:auto; padding:5px 10px; margin:0;" id="buy-heart" onclick="buyItem('heart', 40)">🪙 40</button></div>
+        <button class="btn btn-back" onclick="showScreen('main-menu')">Geri</button>
+    </div>
+
+    <!-- OYUN BİTTİ -->
+    <div id="game-over-menu" class="screen" style="display: none;">
+        <h1 style="color: #ff3366;">OYUN BİTTİ</h1>
+        <p style="font-size: 18px; margin-bottom: 15px;">Toplam Skor: <span id="final-score">0</span></p>
+        <button class="btn" onclick="startGame()">Yeniden Dene</button>
+        <button class="btn btn-back" onclick="showScreen('main-menu')">Ana Menü</button>
+    </div>
+
+    <!-- MOBİL DOKUNMATİK BUTONLAR -->
+    <div id="controls" style="display: none;">
+        <div id="movement-group" style="display:flex; gap: 10px;">
+            <div class="d-btn" id="btn-up">↑</div>
+            <div class="d-btn" id="btn-down">↓</div>
+        </div>
+        <div id="action-group">
+            <div class="d-btn" id="btn-fire" style="background: rgba(255, 51, 102, 0.3); border-color: #ff3366; font-size: 16px;">FÜZE</div>
+        </div>
+    </div>
+
+    <canvas id="game-canvas" width="800" height="500"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let gameActive = false, score = 0, coins = 100, lives = 3, maxLives = 3, difficulty = 'medium', volume = 0.7;
+    let inventory = { skinBought: false, missilesCount: 0 };
+    let player = { x: 100, y: 220, width: 50, height: 30, speed: 6, dy: 0 };
+    let obstacles = [], missiles = [], coinPickups = [], spawnTimer = 0;
+    
+    // Mobil Dokunma Durumları
+    let moveUp = false, moveDown = false;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        if (volume === 0) return;
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination); gain.gain.setValueAtTime(volume * 0.1, audioCtx.currentTime);
+        if (type === 'hit') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'laser') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.15);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+        } else if (type === 'coin') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(587, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+        }
+    }
+
+    // Dokunmatik Buton Dinleyicileri
+    const bUp = document.getElementById('btn-up');
+    const bDown = document.getElementById('btn-down');
+    const bFire = document.getElementById('btn-fire');
+
+    bUp.addEventListener('touchstart', (e) => { e.preventDefault(); moveUp = true; });
+    bUp.addEventListener('touchend', () => moveUp = false);
+    bDown.addEventListener('touchstart', (e) => { e.preventDefault(); moveDown = true; });
+    bDown.addEventListener('touchend', () => moveDown = false);
+    bFire.addEventListener('touchstart', (e) => { e.preventDefault(); shootMissile(); });
+
+    // Bilgisayar Klavye Desteği Kalsın
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' && gameActive) shootMissile(); });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+        document.getElementById(screenId).style.display = 'flex';
+        updateCoinDisplays();
+    }
+
+    function updateCoinDisplays() {
+        document.querySelectorAll('.menu-coins').forEach(el => el.innerText = coins);
+        document.getElementById('coins-val').innerText = coins;
+    }
+
+    function updateVolume() { volume = document.getElementById('volume-control').value / 100; }
+    function changeDifficulty() { difficulty = document.getElementById('difficulty-select').value; }
+
+    function buyItem(item, price) {
+        if (coins < price) { alert("Yetersiz altın!"); return; }
+        if (item === 'skin') {
+            if (inventory.skinBought) return;
+            inventory.skinBought = true;
+            document.getElementById('buy-skin').innerText = "Alındı"; document.getElementById('buy-skin').style.background = "#555";
+        } else if (item === 'missile') { inventory.missilesCount += 3; }
+        else if (item === 'heart') { if (maxLives >= 5) return; maxLives++; }
+        coins -= price; updateCoinDisplays();
+    }
+
+    function shootMissile() {
+        if (inventory.missilesCount > 0 && gameActive) {
+            inventory.missilesCount--; playSound('laser');
+            missiles.push({ x: player.x + player.width, y: player.y + player.height / 2 - 4, width: 20, height: 8, speed: 9 });
+        }
+    }
+
+    function startGame() {
+        document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+        document.getElementById('hud').style.display = 'flex';
+        document.getElementById('controls').style.display = 'flex';
+        gameActive = true; score = 0; lives = maxLives; player.y = 220; player.dy = 0;
+        obstacles = []; missiles = []; coinPickups = []; spawnTimer = 0;
+        updateHeartsUI(); document.getElementById('score-val').innerText = score; updateCoinDisplays();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateHeartsUI() {
+        let heartStr = ""; for(let i=0; i<lives; i++) heartStr += "❤️"; document.getElementById('hearts').innerText = heartStr;
+    }
+
+    function gameLoop() { if (!gameActive) return; update(); render(); requestAnimationFrame(gameLoop); }
+
+    function update() {
+        score++; document.getElementById('score-val').innerText = Math.floor(score / 5);
+        let speedMultiplier = 1, spawnInterval = 90;
+        if (difficulty === 'easy') { speedMultiplier = 0.7; spawnInterval = 120; }
+        if (difficulty === 'hard') { speedMultiplier = 1.4; spawnInterval = 70; }
+
+        // Hareket Kontrolü (Hem Klavye Hem Dokunmatik)
+        if (keys['ArrowUp'] || keys['KeyW'] || moveUp) player.dy = -player.speed;
+        else if (keys['ArrowDown'] || keys['KeyS'] || moveDown) player.dy = player.speed;
+        else player.dy = 0;
+
+        player.y += player.dy;
+        if (player.y < 0) player.y = 0;
+        if (player.y + player.height > canvas.height) player.y = canvas.height - player.height;
+
+        spawnTimer++;
+        if (spawnTimer % spawnInterval === 0) {
+            let obW = 40 + Math.random() * 30, obH = 80 + Math.random() * 120;
+            let isTop = Math.random() > 0.5;
+            obstacles.push({ x: canvas.width, y: isTop ? 0 : canvas.height - obH, width: obW, height: obH, speed: 4 * speedMultiplier });
+            if(Math.random() > 0.4) coinPickups.push({ x: canvas.width + 20, y: 50 + Math.random() * (canvas.height - 100), radius: 10, speed: 4 * speedMultiplier });
+        }
+
+        for (let i = missiles.length - 1; i >= 0; i--) {
+            missiles[i].x += missiles[i].speed; if (missiles[i].x > canvas.width) missiles.splice(i, 1);
+        }
+
+        for (let i = coinPickups.length - 1; i >= 0; i--) {
+            let c = coinPickups[i]; c.x -= c.speed;
+            let distX = Math.abs(c.x - (player.x + player.width/2)), distY = Math.abs(c.y - (player.y + player.height/2));
+            if (distX < (player.width/2 + c.radius) && distY < (player.height/2 + c.radius)) {
+                coins += 5; playSound('coin'); updateCoinDisplays(); coinPickups.splice(i, 1); continue;
+            }
+            if (c.x < -20) coinPickups.splice(i, 1);
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let o = obstacles[i]; o.x -= o.speed;
+            for (let j = missiles.length - 1; j >= 0; j--) {
+                let m = missiles[j];
+                if (m.x < o.x + o.width && m.x + m.width > o.x && m.y < o.y + o.height && m.y + m.height > o.y) {
+                    obstacles.splice(i, 1); missiles.splice(j, 1); playSound('hit'); break;
+                }
+            }
+            if (!obstacles[i]) continue;
+            if (player.x < o.x + o.width && player.x + player.width > o.x && player.y < o.y + o.height && player.y + player.height > o.y) {
+                lives--; playSound('hit'); updateHeartsUI(); obstacles.splice(i, 1);
+                if (lives <= 0) gameOver();
+                continue;
+            }
+            if (o.x + o.width < 0) obstacles.splice(i, 1);
+        }
+    }
+
+    function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#00ffcc"; ctx.font = "14px Arial";
+        ctx.fillText(`Kalan Füze: ${inventory.missilesCount}`, 20, canvas.height - 20);
+
+        ctx.fillStyle = inventory.skinBought ? "#ff3333" : "#3399ff";
+        ctx.fillRect(player.x, player.y, player.width, player.height);
+        ctx.fillStyle = "#fff"; ctx.fillRect(player.x + 35, player.y + 5, 10, 8);
+        ctx.fillStyle = inventory.skinBought ? "#990000" : "#0055aa"; ctx.fillRect(player.x + 15, player.y - 8, 10, 46);
+
+        obstacles.forEach(o => {
+            ctx.fillStyle = "#4d2600"; ctx.fillRect(o.x, o.y, o.width, o.height);
+            ctx.strokeStyle = "#ff9900"; ctx.lineWidth = 2; ctx.strokeRect(o.x, o.y, o.width, o.height);
+        });
+        ctx.fillStyle = "#ff0055"; missiles.forEach(m => ctx.fillRect(m.x, m.y, m.width, m.height));
+        ctx.fillStyle = "#ffcc00"; coinPickups.forEach(c => { ctx.beginPath(); ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.stroke(); });
+    }
+
+    function gameOver() { gameActive = false; document.getElementById('final-score').innerText = Math.floor(score / 5); showScreen('game-over-menu'); }
+</script>
+</body>
+</html>
